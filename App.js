@@ -24,6 +24,9 @@
  *   White       #F8FAFC  (primary text)
  *   Muted       #94A3B8  (secondary text)
  */
+import NewResultScreen from "./screens/ResultScreen";
+import HistoryScreen from "./screens/HistoryScreen";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import React from "react";
 import {
@@ -45,6 +48,8 @@ import { StatusBar } from "expo-status-bar";
 
 // Dummy data for the demo scan flow
 import { DUMMY_SCAN_RESULT } from "./data/dummyScan";
+// Result screen
+
 
 // ── Colour constants ──────────────────────────────────────────────────────────
 
@@ -94,9 +99,53 @@ function TabIcon({ label, focused }) {
  * "Demo Scan" button navigates to Result passing DUMMY_SCAN_RESULT.
  */
 function ScanHomeScreen({ navigation }) {
-  function handleDemoScan() {
-    navigation.navigate("Result", { scanResult: DUMMY_SCAN_RESULT });
+  async function handleDemoScan() {
+  try {
+    // Get previously saved inspections
+    const existingHistory = await AsyncStorage.getItem(
+      "METROLOGY_INSPECTION_HISTORY"
+    );
+
+    const history = existingHistory
+      ? JSON.parse(existingHistory)
+      : [];
+
+    // Add timestamp for History screen
+    const newInspection = {
+      ...DUMMY_SCAN_RESULT,
+      timestamp:
+        DUMMY_SCAN_RESULT.evidence?.timestamp ||
+        new Date().toISOString(),
+    };
+
+    // Avoid duplicate inspection IDs
+    const updatedHistory = [
+      newInspection,
+      ...history.filter(
+        (item) =>
+          item.inspectionId !== newInspection.inspectionId
+      ),
+    ];
+
+    // Save updated history
+    await AsyncStorage.setItem(
+      "METROLOGY_INSPECTION_HISTORY",
+      JSON.stringify(updatedHistory)
+    );
+
+    // Open Result screen
+    navigation.navigate("Result", {
+      scanResult: DUMMY_SCAN_RESULT,
+    });
+  } catch (error) {
+    console.log("Error saving inspection:", error);
+
+    // Still open Result screen if saving fails
+    navigation.navigate("Result", {
+      scanResult: DUMMY_SCAN_RESULT,
+    });
   }
+}
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -312,22 +361,7 @@ function AuditFlag({ label, flagged }) {
  *
  * Placeholder — teammates will build this out with async-storage backed list.
  */
-function HistoryScreen() {
-  return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.centeredContent}>
-        <Text style={styles.placeholderIcon}>📋</Text>
-        <Text style={styles.placeholderTitle}>Inspection History</Text>
-        <Text style={styles.placeholderBody}>
-          Past scans will appear here once the History module is implemented.
-        </Text>
-        <Text style={styles.hintText}>
-          Teammates: add HistoryScreen.js in /screens
-        </Text>
-      </View>
-    </SafeAreaView>
-  );
-}
+
 
 // ── Scan stack (Scan Home + Result) ───────────────────────────────────────────
 
@@ -350,7 +384,7 @@ function ScanStack() {
       />
       <Stack.Screen
         name="Result"
-        component={ResultScreen}
+        component={NewResultScreen}
         options={{ title: "Inspection Result" }}
       />
     </Stack.Navigator>
